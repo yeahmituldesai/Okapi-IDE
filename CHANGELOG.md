@@ -16,6 +16,8 @@ First public release.
 - Graph scanned the app's own folder when no project was open. It now stays empty until you open one.
 - Updates were looked for in the wrong place.
 - Opening the terminal could start two shells.
+- Node tests did nothing on Windows, in the Tests panel and in Autopilot.
+- A language or MCP server that closed at the wrong moment could raise an error in the whole app.
 - Models on your own PC were limited to 50 requests in 5 hours.
 - The agent's instructions were cut off by Ollama's small default context.
 - Answers that failed partway now show the error instead of nothing.
