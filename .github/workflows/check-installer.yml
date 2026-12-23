@@ -1,0 +1,84 @@
+# Installs a release on a clean Windows machine, checks that it starts empty, and removes it again.
+name: Check installer
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag, for example v1.2.0
+        required: true
+
+permissions:
+  contents: write # needed to read draft releases
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ inputs.tag }}
+    steps:
+      - name: Download
+        shell: pwsh
+        run: |
+          gh release download $env:TAG -R $env:GITHUB_REPOSITORY -p Okapi-IDE-Setup.exe
+          Get-FileHash Okapi-IDE-Setup.exe | Format-List
+      - name: Install
+        shell: pwsh
+        run: |
+          $p = Start-Process .\Okapi-IDE-Setup.exe -ArgumentList '/S','/currentuser' -Wait -PassThru
+          if ($p.ExitCode) { throw "Installer exited with $($p.ExitCode)" }
+          Get-Item "$env:LOCALAPPDATA\Programs\Okapi IDE\Okapi IDE.exe"
+      - name: Start with no folder and no graph
+        shell: pwsh
+        run: |
+          Start-Process "$env:LOCALAPPDATA\Programs\Okapi IDE\Okapi IDE.exe" -ArgumentList '--remote-debugging-port=9333'
+          @'
+          import fs from 'node:fs';
+          const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+          let page;
+          for (let i = 0; i < 60 && !page; i++) {
+            await wait(1000);
+            page = await fetch('http://127.0.0.1:9333/json').then((r) => r.json()).then((l) => l.find((t) => t.url.startsWith('okapi:')), () => null);
+          }
+          if (!page) throw new Error('Okapi did not start');
+          const ws = new WebSocket(page.webSocketDebuggerUrl);
+          await new Promise((r) => (ws.onopen = r));
+          let id = 0;
+          const send = (method, params = {}) => new Promise((resolve) => {
+            const n = ++id;
+            ws.addEventListener('message', function on(m) { const d = JSON.parse(m.data); if (d.id === n) { ws.removeEventListener('message', on); resolve(d.result); } });
+            ws.send(JSON.stringify({ id: n, method, params }));
+          });
+          const run = async (expression) => (await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true })).result.value;
+          const shot = async (name) => fs.writeFileSync(name, Buffer.from((await send('Page.captureScreenshot')).data, 'base64'));
+          await wait(4000);
+          const state = await run('okapi.workspace.getState()');
+          console.log(state);
+          await shot('welcome.png');
+          if (state.lastWorkspacePath || state.activeWorkspace || state.recentWorkspaces.length) throw new Error('A folder was already open');
+          await run(`document.querySelector('[data-action="show-graph-view"]').click()`);
+          await wait(3000);
+          await shot('graph.png');
+          const text = await run('document.body.innerText');
+          if (!text.includes('Open a folder to see its project graph')) throw new Error('Graph was not empty:\n' + text);
+          console.log('Starts empty.');
+          process.exit(0);
+          '@ | Set-Content check.mjs
+          node check.mjs
+          if ($LASTEXITCODE) { exit 1 }
+          Get-ChildItem $env:APPDATA -Filter *okapi* | Select-Object Name
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots
+          path: '*.png'
+      - name: Remove
+        shell: pwsh
+        run: |
+          Get-Process 'Okapi IDE' -ErrorAction SilentlyContinue | Stop-Process -Force
+          Start-Sleep 2
+          Start-Process "$env:LOCALAPPDATA\Programs\Okapi IDE\Uninstall Okapi IDE.exe" -ArgumentList '/S','/currentuser' -Wait
+          Start-Sleep 10
+          if (Test-Path "$env:LOCALAPPDATA\Programs\Okapi IDE\Okapi IDE.exe") { throw 'Okapi was not removed' }
