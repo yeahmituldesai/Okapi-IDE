@@ -27,7 +27,7 @@ The result should match the SHA-256 in the [release notes](https://github.com/ye
 
 Okapi looks for a new version when it starts. When there is one, go to **Settings > Updates** and choose **Download**, then **Restart and Install**.
 
-Version 1.1.0 can't find updates by itself. Download the current installer and run it over the old version.
+Copies installed before 23 December 2026 can't find updates by themselves. Download the current installer and run it over the old version.
 
 ## Remove
 

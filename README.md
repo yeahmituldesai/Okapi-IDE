@@ -4,7 +4,7 @@ Okapi is a code editor with the rest of the workbench built in: terminal, Git, d
 
 ### [Download for Windows](https://github.com/yeahmituldesai/Okapi-IDE/releases/latest/download/Okapi-IDE-Setup.exe)
 
-Version 1.2.0, 124 MB. For 64-bit Windows 10 and 11. [Release notes](https://github.com/yeahmituldesai/Okapi-IDE/releases/latest)
+124 MB, for 64-bit Windows 10 and 11. [Release notes](https://github.com/yeahmituldesai/Okapi-IDE/releases/latest)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/dark-code.png">
